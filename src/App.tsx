@@ -1,3 +1,4 @@
+import { NcdsAdminPanel } from './NcdsAdminPanel';
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import './App.css';
@@ -622,7 +623,7 @@ function App() {
   const [patientPhoto, setPatientPhoto] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   
-  const [adminTab, setAdminTab] = useState<'settings' | 'data' | 'analytics' | 'vhv' | 'bp'>('settings');
+  const [adminTab, setAdminTab] = useState<'settings' | 'data' | 'analytics' | 'vhv' | 'bp' | 'ncds'>('settings');
   const [analyticsData, setAnalyticsData] = useState<any>(null); 
 
   const [bpDate, setBpDate] = useState(() => {
@@ -1699,6 +1700,8 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
       pulse: vitals.pulse === '' || vitals.pulse === '---' ? 0 : parseInt(vitals.pulse),
       temp: vitals.temp === '' || vitals.temp === '---' ? 0 : parseFloat(vitals.temp),
       waist: vitals.waist === '' || vitals.waist === '---' ? 0 : parseFloat(vitals.waist),
+      spo2: vitals.spo2 === '' || vitals.spo2 === '---' ? '' : vitals.spo2,
+      bmi: vitals.bmi === '' || vitals.bmi === '---' ? '' : vitals.bmi,
       sugarText: vitals.sugar === '' || vitals.sugar === '---' ? '' : `น้ำตาลในเลือด ${vitals.sugar}`,
       sugar: vitals.sugar === '' || vitals.sugar === '---' ? '' : vitals.sugar
     };
@@ -2069,9 +2072,9 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
 
       {showSettings ? (
         <main className="dashboard-screen" style={{ textAlign: 'left', padding: '40px', flex: 1, overflowY: 'auto', paddingBottom: '15vh' }}>
-          <div style={{ background: 'white', padding: '30px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', maxWidth: '600px', margin: '0 auto' }}>
+          <div style={{ background: 'white', padding: '30px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', maxWidth: '860px', margin: '0 auto' }}>
             
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', borderBottom: '2px solid #EEE', paddingBottom: '10px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '20px', borderBottom: '2px solid #EEE', paddingBottom: '10px' }}>
               <button onClick={() => setAdminTab('settings')} style={{ flex: 1, padding: '10px', background: adminTab === 'settings' ? '#007AFF' : '#f1f5f9', color: adminTab === 'settings' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>⚙️ ตั้งค่าระบบ</button>
               
               <button onClick={() => setAdminTab('data')} style={{ flex: 1, padding: '10px', background: adminTab === 'data' ? '#f59e0b' : '#f1f5f9', color: adminTab === 'data' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>💾 ข้อมูลค้างส่ง</button>
@@ -2097,6 +2100,10 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
                   fetchBPData(bpDate);
               }} style={{ flex: 1, padding: '10px', background: adminTab === 'bp' ? '#dc2626' : '#f1f5f9', color: adminTab === 'bp' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>
                   <i className="fa-solid fa-heart-pulse"></i> เฝ้าระวังความดัน
+              </button>
+
+              <button onClick={() => setAdminTab('ncds')} style={{ flex: 1, padding: '10px', background: adminTab === 'ncds' ? '#0284c7' : '#f1f5f9', color: adminTab === 'ncds' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>
+                  <i className="fa-solid fa-cloud-arrow-up"></i> NCDs
               </button>
             </div>
 
@@ -2468,7 +2475,11 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
               </div>
             )}
             
-          </div>
+          
+            {adminTab === 'ncds' && (
+              <NcdsAdminPanel apiBaseUrl={API_BASE_URL} apiKey={API_KEY} />
+            )}
+            </div>
         </main>
 
             
