@@ -573,6 +573,58 @@ function App() {
   // 🩺 State สำหรับเลือกประเภทบริการ: 'health_station' (ค่าเริ่มต้น) หรือ 'screening' (คัดกรอง)
   const [serviceType, setServiceType] = useState<'health_station' | 'screening'>('health_station');
 
+  useEffect(() => {
+    setServiceType('health_station');
+  }, [patient?.cid]);
+
+  const handleSelectScreening = async () => {
+    setServiceType('screening');
+    const cid = patient?.cid;
+    if (!cid || String(cid).length !== 13) return;
+    try {
+      const res = await axios.get(`${API_BASE_URL}/jhcis-api/check-screening/${cid}`, {
+        headers: { 'x-api-key': API_KEY },
+        timeout: 5000
+      });
+      if (res.data?.success && res.data?.alreadyScreened) {
+        const info = res.data;
+        const fmtThaiDate = (iso: string) => {
+          if (!iso) return '-';
+          const parts = String(iso).slice(0, 10).split('-');
+          if (parts.length !== 3) return iso;
+          const months = ['\u0e21.\u0e04.', '\u0e01.\u0e1e.', '\u0e21\u0e35.\u0e04.', '\u0e40\u0e21.\u0e22.', '\u0e1e.\u0e04.', '\u0e21\u0e34.\u0e22.', '\u0e01.\u0e04.', '\u0e2a.\u0e04.', '\u0e01.\u0e22.', '\u0e15.\u0e04.', '\u0e1e.\u0e22.', '\u0e18.\u0e04.'];
+          return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1] || parts[1]} ${parseInt(parts[0], 10) + 543}`;
+        };
+        const lastThai = fmtThaiDate(info.lastScreenDate);
+        const fyRange = `${fmtThaiDate(info.fiscalStart)} - ${fmtThaiDate(info.fiscalEnd)}`;
+        const choice = await Swal.fire({
+          title: '\u0e40\u0e04\u0e22\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e1b\u0e35\u0e07\u0e1a\u0e1b\u0e23\u0e30\u0e21\u0e32\u0e13\u0e19\u0e35\u0e49\u0e41\u0e25\u0e49\u0e27!',
+          html: `<div style="text-align:left; font-size:15px; line-height:1.75; color:#334155;">
+            <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+              <div style="font-weight:bold; color:#b91c1c; font-size:16px;">${patient?.fname || ''} ${patient?.lname || ''}</div>
+              <div style="font-size:13px; color:#7f1d1d;">\u0e40\u0e25\u0e02\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19: ${cid}</div>
+            </div>
+            <div><strong>\u0e1b\u0e35\u0e07\u0e1a\u0e1b\u0e23\u0e30\u0e21\u0e32\u0e13:</strong> ${info.fiscalYearBE} (${fyRange})</div>
+            <div><strong>\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e25\u0e48\u0e32\u0e2a\u0e38\u0e14\u0e40\u0e21\u0e37\u0e48\u0e2d:</strong> <span style="color:#dc2626; font-weight:bold;">${lastThai}</span></div>
+            <div><strong>\u0e08\u0e33\u0e19\u0e27\u0e19\u0e04\u0e23\u0e31\u0e49\u0e07\u0e43\u0e19\u0e1b\u0e35\u0e07\u0e1a\u0e19\u0e35\u0e49:</strong> ${info.count} \u0e04\u0e23\u0e31\u0e49\u0e07</div>
+            <div><strong>\u0e41\u0e2b\u0e25\u0e48\u0e07\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25:</strong> ${info.lastSource || 'JHCIS'}</div>
+            <div style="margin-top:10px; font-size:13.5px; color:#64748b;">* \u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e1b\u0e49\u0e2d\u0e07\u0e01\u0e31\u0e19\u0e01\u0e32\u0e23\u0e04\u0e35\u0e22\u0e4c\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e0b\u0e49\u0e33\u0e41\u0e25\u0e30\u0e25\u0e14\u0e20\u0e32\u0e23\u0e30\u0e07\u0e32\u0e19 \u0e41\u0e19\u0e30\u0e19\u0e33\u0e43\u0e2b\u0e49\u0e2a\u0e25\u0e31\u0e1a\u0e01\u0e25\u0e31\u0e1a\u0e44\u0e1b\u0e42\u0e2b\u0e21\u0e14 <strong>Health Station</strong> \u0e04\u0e48\u0e30</div>
+          </div>`,
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: '\u0e01\u0e25\u0e31\u0e1a\u0e44\u0e1b\u0e42\u0e2b\u0e21\u0e14 Health Station',
+          cancelButtonText: '\u0e22\u0e37\u0e19\u0e22\u0e31\u0e19\u0e04\u0e35\u0e22\u0e4c\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e0b\u0e49\u0e33',
+          confirmButtonColor: '#0ea5e9',
+          cancelButtonColor: '#94a3b8',
+          allowOutsideClick: false
+        });
+        if (choice.isConfirmed) setServiceType('health_station');
+      }
+    } catch (err) {
+      console.error('Check screening error:', err);
+    }
+  };
+
   const [smokeStatus, setSmokeStatus] = useState<string>('');
   const [alcoholStatus, setAlcoholStatus] = useState<string>('');
   const [alcoholAdvice, setAlcoholAdvice] = useState<string>(''); // 👈 เพิ่ม state เก็บคำแนะนำสุรา
@@ -2890,7 +2942,7 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
 
                     <button 
                       type="button" 
-                      onClick={() => setServiceType('screening')} 
+                      onClick={handleSelectScreening} 
                       style={{ 
                         padding: '25px 20px', borderRadius: '15px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', transition: 'all 0.2s',
                         border: serviceType === 'screening' ? '2px solid #6366f1' : '1px solid #cbd5e1', 
