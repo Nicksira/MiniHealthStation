@@ -1,3 +1,4 @@
+import { BpWatchPanel } from './BpWatchPanel';
 import { NcdsAdminPanel } from './NcdsAdminPanel';
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
@@ -2420,6 +2421,8 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
             {/* ========================================== */}
             {adminTab === 'bp' && (
               <div style={{ animation: 'fadeIn 0.5s' }}>
+                <BpWatchPanel apiBaseUrl={API_BASE_URL} apiKey={API_KEY} />
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '2px solid #fee2e2', paddingBottom: '10px' }}>
                     <h2 style={{ color: '#dc2626', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
   <i className="fa-solid fa-heart-pulse fa-beat"></i> เฝ้าระวังความดันโลหิตสูง (&gt;=140/90)
