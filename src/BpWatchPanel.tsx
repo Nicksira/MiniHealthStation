@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 
 interface BpWatchPanelProps {
   apiBaseUrl: string;
   apiKey: string;
+  externalTarget?: { cid: string; ts: number } | null;
 }
 
 interface SearchPatient {
@@ -92,7 +93,8 @@ const ZONE_LEGEND = [
   { color: '#7f1d1d', bg: '#fecaca', text: '\u2265 180/110 \u0e27\u0e34\u0e01\u0e24\u0e15' },
 ];
 
-export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }) => {
+export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey, externalTarget }) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<SearchPatient[]>([]);
@@ -142,10 +144,13 @@ export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }
     return () => clearTimeout(t);
   }, [query]);
 
-  const openPatientHistory = async (cidOrPid: string) => {
+  const openPatientHistory = async (cidOrPid: string, shouldScroll = false) => {
     if (!cidOrPid) return;
     setLoadingHist(true);
     setErrorMsg('');
+    if (shouldScroll) {
+      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     try {
       const res = await axios.get(`${apiBaseUrl}/jhcis-api/bp/history/${encodeURIComponent(cidOrPid)}`, {
         headers,
@@ -155,6 +160,9 @@ export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }
         setHistoryData(res.data);
         const len = (res.data.chartData || []).length;
         setSelectedIdx(len > 0 ? len - 1 : null);
+        if (shouldScroll) {
+          setTimeout(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        }
       }
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || err.message || '\u0e44\u0e21\u0e48\u0e2a\u0e32\u0e21\u0e32\u0e23\u0e16\u0e42\u0e2b\u0e25\u0e14\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e04\u0e27\u0e32\u0e21\u0e14\u0e31\u0e19\u0e44\u0e14\u0e49');
@@ -162,6 +170,12 @@ export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }
       setLoadingHist(false);
     }
   };
+
+  useEffect(() => {
+    if (externalTarget?.cid) {
+      openPatientHistory(externalTarget.cid, true);
+    }
+  }, [externalTarget?.cid, externalTarget?.ts]);
 
   const renderLineChart = (data: BpRecord[]) => {
     if (!data || data.length === 0) {
@@ -324,7 +338,7 @@ export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }
     const latest = summary.latest;
 
     return (
-      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px', marginBottom: '22px', boxShadow: '0 2px 8px rgba(15,23,42,0.05)' }}>
+      <div ref={panelRef} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px', marginBottom: '22px', boxShadow: '0 2px 8px rgba(15,23,42,0.05)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '14px' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '19px', color: '#0f172a' }}>{patient.fullname}</h3>
@@ -460,7 +474,7 @@ export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }
   }
 
   return (
-    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', marginBottom: '20px' }}>
+    <div ref={panelRef} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', marginBottom: '20px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
         <h3 style={{ margin: 0, fontSize: '16px', color: '#0f172a' }}>
           <i className="fa-solid fa-magnifying-glass-chart" style={{ color: '#dc2626', marginRight: '8px' }}></i>
@@ -488,6 +502,10 @@ export const BpWatchPanel: React.FC<BpWatchPanelProps> = ({ apiBaseUrl, apiKey }
         >
           {searching ? '\u0e01\u0e33\u0e25\u0e31\u0e07\u0e04\u0e49\u0e19\u0e2b\u0e32...' : '\u0e04\u0e49\u0e19\u0e2b\u0e32'}
         </button>
+      </div>
+
+      <div style={{ marginTop: '7px', fontSize: '12px', color: '#64748b' }}>
+        {'\ud83d\udca1 \u0e04\u0e25\u0e34\u0e01\u0e17\u0e35\u0e48\u0e23\u0e32\u0e22\u0e0a\u0e37\u0e48\u0e2d\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e43\u0e19\u0e15\u0e32\u0e23\u0e32\u0e07\u0e40\u0e1d\u0e49\u0e32\u0e23\u0e30\u0e27\u0e31\u0e07\u0e04\u0e27\u0e32\u0e21\u0e14\u0e31\u0e19\u0e14\u0e49\u0e32\u0e19\u0e25\u0e48\u0e32\u0e07\u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e14\u0e39\u0e01\u0e23\u0e32\u0e1f\u0e44\u0e14\u0e49\u0e17\u0e31\u0e19\u0e17\u0e35'}
       </div>
 
       {errorMsg && (
