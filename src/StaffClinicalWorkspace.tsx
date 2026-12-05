@@ -109,6 +109,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
   const [isScrolled, setIsScrolled] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showWorkbenchModal, setShowWorkbenchModal] = useState(false);
+  const [workbenchMode, setWorkbenchMode] = useState<'date' | 'specialpp' | 'delete'>('date');
   const [clockText, setClockText] = useState('');
 
   // Today's JHCIS Queue state
@@ -323,7 +324,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                 &times; {'\u0e1b\u0e34\u0e14\u0e2b\u0e19\u0e49\u0e32\u0e15\u0e48\u0e32\u0e07'}
               </button>
             </div>
-            <StaffWorkbenchPanel apiBaseUrl={apiBaseUrl} apiKey={apiKey} />
+            <StaffWorkbenchPanel apiBaseUrl={apiBaseUrl} apiKey={apiKey} initialMode={workbenchMode} />
           </div>
         </div>
       )}
@@ -473,7 +474,29 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
             </div>
 
             {/* Center Segmented Control (Desktop) */}
-            <div className="ios-segmented ios-desktop-seg" style={{ minWidth: '290px' }}>
+            <div className="mhs-nav-segmented-group" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap' }}>
+              <style>{`
+                .mhs-seg-bar { display: inline-flex !important; align-items: center !important; width: auto !important; min-width: unset !important; flex: none !important; background: rgba(118, 118, 128, 0.12); padding: 2px; border-radius: 9px; gap: 2px; }
+                .mhs-seg-item { border: none; background: transparent; color: rgba(60, 60, 67, 0.78); font-size: 13px; font-weight: 600; padding: 5px 13px; border-radius: 7px; cursor: pointer; white-space: nowrap; transition: background 0.15s, box-shadow 0.15s, color 0.15s; line-height: 1.3; }
+                .mhs-seg-item:hover { background: rgba(255, 255, 255, 0.75); color: #0f172a; }
+                .mhs-seg-item.active { background: #ffffff !important; color: #0f172a !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important; }
+                .mhs-seg-item-del { color: #dc2626 !important; }
+                .mhs-seg-item-del:hover { background: rgba(255, 255, 255, 0.85) !important; color: #b91c1c !important; }
+                .mhs-seg-item-del.active { color: #dc2626 !important; }
+              `}</style>
+
+              <div className="ios-segmented ios-desktop-seg mhs-seg-bar">
+                <button
+                  type="button"
+                  className={`ios-seg-btn mhs-seg-item ${showWorkbenchModal && workbenchMode === 'date' ? 'active' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); setWorkbenchMode('date'); setShowWorkbenchModal(true); }}
+                  title={'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e14\u0e39\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e23\u0e32\u0e22\u0e27\u0e31\u0e19 \u0e2b\u0e23\u0e37\u0e2d\u0e04\u0e35\u0e22\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07'}
+                >
+                  {'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19'}
+                </button>
+              </div>
+
+              <div className="ios-segmented ios-desktop-seg" style={{ minWidth: '290px' }}>
               <button type="button" className={`ios-seg-btn ${activeView === 'visit' ? 'active' : ''}`} onClick={() => setActiveView('visit')}>
                 ตรวจรักษา
               </button>
@@ -485,31 +508,29 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
               </button>
             </div>
 
+              <div className="ios-segmented ios-desktop-seg mhs-seg-bar">
+                <button
+                  type="button"
+                  className={`ios-seg-btn mhs-seg-item ${showWorkbenchModal && workbenchMode === 'specialpp' ? 'active' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); setWorkbenchMode('specialpp'); setShowWorkbenchModal(true); }}
+                  title={'\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 SpecialPP \u0e25\u0e07 JHCIS'}
+                >
+                  SpecialPP
+                </button>
+                <button
+                  type="button"
+                  className={`ios-seg-btn mhs-seg-item mhs-seg-item-del ${showWorkbenchModal && workbenchMode === 'delete' ? 'active' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); setWorkbenchMode('delete'); setShowWorkbenchModal(true); }}
+                  title={'\u0e25\u0e1a\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25 Visit \u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS'}
+                >
+                  {'\u0e25\u0e1a'}
+                </button>
+              </div>
+            </div>
+
             {/* Right Toolbar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, position: 'relative' }}>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setShowWorkbenchModal(true); }}
-                title={'\u0e04\u0e35\u0e22\u0e4c\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07 \u0e14\u0e39\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e27\u0e31\u0e19\u0e2d\u0e37\u0e48\u0e19 \u0e25\u0e1a Visit \u0e43\u0e19 JHCIS \u0e41\u0e25\u0e30\u0e25\u0e07 SpecialPP'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '6px 12px',
-                  borderRadius: '999px',
-                  border: 'none',
-                  background: '#0284c7',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  fontSize: '12.5px',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  marginRight: '4px'
-                }}
-              >
-                <i className="fa-solid fa-calendar-check" />
-                <span>{'\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07 / \u0e25\u0e1a / SpecialPP'}</span>
-              </button>
+              
               <button type="button" className="ios-nav-btn" onClick={onOpenBluetooth} title="อุปกรณ์ Bluetooth">
                 <i className="fa-brands fa-bluetooth-b" />
               </button>

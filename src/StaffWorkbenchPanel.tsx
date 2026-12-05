@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 interface StaffWorkbenchPanelProps {
   apiBaseUrl: string;
   apiKey: string;
+  initialMode?: 'date' | 'specialpp' | 'delete';
 }
 
 interface SpecialPpItem {
@@ -74,7 +75,7 @@ function fmtThaiDate(iso?: string | null): string {
   return `${d} ${m} ${y}`;
 }
 
-export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBaseUrl, apiKey }) => {
+export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBaseUrl, apiKey, initialMode = 'date' }) => {
   const todayIso = getTodayBkkIso();
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [collapsed, setCollapsed] = useState<boolean>(false);
@@ -131,6 +132,10 @@ export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBas
   useEffect(() => {
     loadVisits(selectedDate);
   }, [selectedDate]);
+
+  useEffect(() => {
+    setCollapsed(false);
+  }, [initialMode]);
 
   useEffect(() => {
     if (!showNewModal) return;
@@ -446,6 +451,16 @@ export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBas
               />
             </div>
 
+            {initialMode === 'specialpp' && (
+              <div style={{ background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#5b21b6', padding: '8px 12px', borderRadius: '9px', fontSize: '13px', fontWeight: 600 }}>
+                {'\u0e42\u0e2b\u0e21\u0e14\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 SpecialPP \u2014 \u0e01\u0e14\u0e1b\u0e38\u0e48\u0e21 + SpecialPP \u0e17\u0e35\u0e48\u0e23\u0e32\u0e22\u0e0a\u0e37\u0e48\u0e2d\u0e1c\u0e39\u0e49\u0e23\u0e31\u0e1a\u0e1a\u0e23\u0e34\u0e01\u0e32\u0e23\u0e14\u0e49\u0e32\u0e19\u0e25\u0e48\u0e32\u0e07 (\u0e40\u0e1b\u0e25\u0e35\u0e48\u0e22\u0e19\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e44\u0e14\u0e49)'}
+              </div>
+            )}
+            {initialMode === 'delete' && (
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '8px 12px', borderRadius: '9px', fontSize: '13px', fontWeight: 600 }}>
+                {'\u0e42\u0e2b\u0e21\u0e14\u0e25\u0e1a\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e43\u0e19 JHCIS \u2014 \u0e01\u0e14\u0e1b\u0e38\u0e48\u0e21 \u0e25\u0e1a (JHCIS) \u0e17\u0e35\u0e48\u0e23\u0e32\u0e22\u0e0a\u0e37\u0e48\u0e2d\u0e1c\u0e39\u0e49\u0e23\u0e31\u0e1a\u0e1a\u0e23\u0e34\u0e01\u0e32\u0e23\u0e17\u0e35\u0e48\u0e15\u0e49\u0e2d\u0e07\u0e01\u0e32\u0e23\u0e25\u0e1a (\u0e40\u0e1b\u0e25\u0e35\u0e48\u0e22\u0e19\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e44\u0e14\u0e49)'}
+              </div>
+            )}
             {errorMsg && <div style={{ color: '#b91c1c', background: '#fef2f2', padding: '9px 12px', borderRadius: '8px', fontSize: '13px' }}>{errorMsg}</div>}
 
             {loading ? (
