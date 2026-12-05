@@ -1,3 +1,5 @@
+import { Target35Panel } from './Target35Panel';
+import { RecallHbpmPanel } from './RecallHbpmPanel';
 import { BpWatchPanel } from './BpWatchPanel';
 import { NcdsAdminPanel } from './NcdsAdminPanel';
 import { useState, useEffect, useRef } from 'react';
@@ -677,7 +679,7 @@ function App() {
   const [patientPhoto, setPatientPhoto] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   
-  const [adminTab, setAdminTab] = useState<'settings' | 'data' | 'analytics' | 'vhv' | 'bp' | 'ncds'>('settings');
+  const [adminTab, setAdminTab] = useState<'settings' | 'data' | 'analytics' | 'vhv' | 'bp' | 'ncds' | 'recall' | 'target35'>('settings');
   const [selectedBpTarget, setSelectedBpTarget] = useState<{ cid: string; ts: number } | null>(null);
   const [analyticsData, setAnalyticsData] = useState<any>(null); 
 
@@ -2127,7 +2129,7 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
 
       {showSettings ? (
         <main className="dashboard-screen" style={{ textAlign: 'left', padding: '40px', flex: 1, overflowY: 'auto', paddingBottom: '15vh' }}>
-          <div style={{ background: 'white', padding: '30px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', maxWidth: '860px', margin: '0 auto' }}>
+          <div style={{ background: 'white', padding: '30px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', maxWidth: '1020px', margin: '0 auto' }}>
             
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '20px', borderBottom: '2px solid #EEE', paddingBottom: '10px' }}>
               <button onClick={() => setAdminTab('settings')} style={{ flex: 1, padding: '10px', background: adminTab === 'settings' ? '#007AFF' : '#f1f5f9', color: adminTab === 'settings' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>⚙️ ตั้งค่าระบบ</button>
@@ -2159,6 +2161,14 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
 
               <button onClick={() => setAdminTab('ncds')} style={{ flex: 1, padding: '10px', background: adminTab === 'ncds' ? '#0284c7' : '#f1f5f9', color: adminTab === 'ncds' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>
                   <i className="fa-solid fa-cloud-arrow-up"></i> NCDs
+              </button>
+
+              <button onClick={() => setAdminTab('recall')} style={{ flex: 1, minWidth: '125px', padding: '10px', background: adminTab === 'recall' ? '#e11d48' : '#f1f5f9', color: adminTab === 'recall' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>
+                  <i className="fa-solid fa-clipboard-check"></i> {'\u0e15\u0e34\u0e14\u0e15\u0e32\u0e21\u0e40\u0e2a\u0e35\u0e48\u0e22\u0e07 (HBPM)'}
+              </button>
+
+              <button onClick={() => setAdminTab('target35')} style={{ flex: 1, minWidth: '125px', padding: '10px', background: adminTab === 'target35' ? '#059669' : '#f1f5f9', color: adminTab === 'target35' ? 'white' : '#64748b', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' }}>
+                  <i className="fa-solid fa-bullseye"></i> {'\u0e40\u0e1b\u0e49\u0e32\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 35 \u0e1b\u0e35'}
               </button>
             </div>
 
@@ -2535,6 +2545,28 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
           
             {adminTab === 'ncds' && (
               <NcdsAdminPanel apiBaseUrl={API_BASE_URL} apiKey={API_KEY} />
+            )}
+
+            {adminTab === 'recall' && (
+              <RecallHbpmPanel
+                apiBaseUrl={API_BASE_URL}
+                apiKey={API_KEY}
+                onViewChart={(cid) => {
+                  setAdminTab('bp');
+                  setSelectedBpTarget({ cid, ts: Date.now() });
+                }}
+              />
+            )}
+
+            {adminTab === 'target35' && (
+              <Target35Panel
+                apiBaseUrl={API_BASE_URL}
+                apiKey={API_KEY}
+                onViewChart={(cid) => {
+                  setAdminTab('bp');
+                  setSelectedBpTarget({ cid, ts: Date.now() });
+                }}
+              />
             )}
             </div>
         </main>
