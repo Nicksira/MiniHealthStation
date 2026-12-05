@@ -731,7 +731,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                   {'\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 & AI'}
                 </button>
                 <button type="button" className={`ios-seg-btn mhs-seg-item ${activeView === 'specialpp' ? 'active' : ''}`} onClick={() => setActiveView('specialpp')}>
-                  {specialppList.length > 0 ? `SpecialPP (${specialppList.length})` : 'SpecialPP'}
+                  SpecialPP
                 </button>
                 <button
                   type="button"
@@ -805,7 +805,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                 คัดกรอง & AI
               </button>
               <button type="button" className={`ios-seg-btn ${activeView === 'specialpp' ? 'active' : ''}`} onClick={() => setActiveView('specialpp')}>
-                {specialppList.length > 0 ? `SpecialPP (${specialppList.length})` : 'SpecialPP'}
+                SpecialPP
               </button>
               <button type="button" className="ios-seg-btn" style={{ color: '#dc2626' }} onClick={() => handleQuickDeleteCurrentVisit()}>
                 {'\u0e25\u0e1a'}
@@ -1430,17 +1430,14 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
               {activeView === 'specialpp' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid rgba(60,60,67,0.12)', padding: '16px 18px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                       <strong style={{ fontSize: '16px', color: '#0f172a' }}>
                         <i className="fa-solid fa-clipboard-list" style={{ color: '#7c3aed', marginRight: '8px' }} />
-                        {'\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 SpecialPP (\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e25\u0e07 JHCIS \u0e1e\u0e23\u0e49\u0e2d\u0e21\u0e1b\u0e38\u0e48\u0e21 \u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 \u0e14\u0e49\u0e32\u0e19\u0e1a\u0e19)'}
+                        {'\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 SpecialPP'}
                       </strong>
                       <span style={{ fontSize: '12px', fontWeight: 'bold', background: isBackdateView ? '#fef3c7' : '#e0f2fe', color: isBackdateView ? '#b45309' : '#0369a1', padding: '3px 10px', borderRadius: '999px' }}>
                         {fmtThaiDateLabel(effectiveWorkDate)} {activeVisitNo ? `\u2022 SEQ ${activeVisitNo}` : '\u2022 Visit \u0e43\u0e2b\u0e21\u0e48'}
                       </span>
-                    </div>
-                    <div style={{ fontSize: '13px', color: '#64748b' }}>
-                      {'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e23\u0e2b\u0e31\u0e2a\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e17\u0e35\u0e48\u0e15\u0e49\u0e2d\u0e07\u0e01\u0e32\u0e23\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e23\u0e32\u0e22\u0e19\u0e35\u0e49 \u0e08\u0e32\u0e01\u0e19\u0e31\u0e49\u0e19\u0e01\u0e14\u0e1b\u0e38\u0e48\u0e21 \u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 \u0e2a\u0e35\u0e1f\u0e49\u0e32\u0e21\u0e38\u0e21\u0e02\u0e27\u0e32\u0e1a\u0e19 \u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 Visit + \u0e22\u0e32/\u0e27\u0e34\u0e19\u0e34\u0e08\u0e09\u0e31\u0e22 + SpecialPP \u0e25\u0e07 JHCIS \u0e1e\u0e23\u0e49\u0e2d\u0e21\u0e01\u0e31\u0e19\u0e17\u0e35\u0e40\u0e14\u0e35\u0e22\u0e27'}
                     </div>
                   </div>
 
