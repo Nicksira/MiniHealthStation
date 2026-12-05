@@ -416,7 +416,8 @@ function App() {
         setTimeService(v.timeservice === '2' ? '2' : '1');
         setDrugAllergies(detailRes.data.allergies || []);
         setSpecialppList(Array.isArray(detailRes.data.specialppItems) ? detailRes.data.specialppItems : []);
-        const loadedVisitDate = String(v.visitdate || '').slice(0, 10);
+        const rawVd = String(v.visitdate || '');
+        const loadedVisitDate = rawVd.includes('T') ? new Date(new Date(rawVd).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10) : rawVd.slice(0, 10);
         if (/^\d{4}-\d{2}-\d{2}$/.test(loadedVisitDate)) setStaffWorkDate(loadedVisitDate);
 
         const ppList: string[] = Array.isArray(detailRes.data.specialpp) ? detailRes.data.specialpp : [];

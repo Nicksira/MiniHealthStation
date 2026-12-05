@@ -105,7 +105,9 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
     drugList, setDrugList, handleReMed,
     onOpenPresetModal, onOpenManualId, onManualCardRead, onOpenGuide,
     onOpenBluetooth, onOpenTelemed, onSaveQueue, onLogoutToHome,
-    aiLoading, aiResponse, healthAnalysis
+    aiLoading, aiResponse, healthAnalysis,
+    workDate, setWorkDate, specialppList = [], setSpecialppList,
+    onClearActivePatient, onRefreshQueue
   } = props;
 
   // Layout & Navigation state
