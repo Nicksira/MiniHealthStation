@@ -337,6 +337,8 @@ function App() {
   const [drugResults, setDrugResults] = useState<any[]>([]);
   const [drugList, setDrugList] = useState<{ drugcode: string; drugname: string; unit: number; realprice: number; costprice: number; dose: string; recorder: string }[]>([]);
   const [activeVisitNo, setActiveVisitNo] = useState<number | null>(null);
+  const [staffWorkDate, setStaffWorkDate] = useState<string>(() => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const [specialppList, setSpecialppList] = useState<{ code: string; name: string; servplace: string }[]>([]);
   const [queueRefreshTrigger, setQueueRefreshTrigger] = useState<number>(0);
 
   // ฟังก์ชันล้างข้อมูลโซนแพทย์เมื่อเปลี่ยนคนไข้
@@ -353,6 +355,7 @@ function App() {
     setDrugSearch('');
     setDrugResults([]);
     setDrugList([]);
+    setSpecialppList([]);
   };
 
   // โหลดเคสเมื่อเจ้าหน้าที่คลิกคนไข้จากแถบคิวตรวจวันนี้ด้านซ้าย (JHCIS)
@@ -412,6 +415,9 @@ function App() {
         setDiagNote(v.diagnote || '');
         setTimeService(v.timeservice === '2' ? '2' : '1');
         setDrugAllergies(detailRes.data.allergies || []);
+        setSpecialppList(Array.isArray(detailRes.data.specialppItems) ? detailRes.data.specialppItems : []);
+        const loadedVisitDate = String(v.visitdate || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(loadedVisitDate)) setStaffWorkDate(loadedVisitDate);
 
         const ppList: string[] = Array.isArray(detailRes.data.specialpp) ? detailRes.data.specialpp : [];
         if (ppList.includes('1B52')) setSmokeStatus('ไม่สูบ');
@@ -1743,6 +1749,8 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
       timeService: isStaffLoggedIn ? timeService : '1',
       icd10List: isStaffLoggedIn ? icd10List : [],
       drugList: isStaffLoggedIn ? drugList : [],
+      visitDate: isStaffLoggedIn ? staffWorkDate : undefined,
+      specialppList: isStaffLoggedIn ? specialppList : [],
       smokeStatus: smokeStatus,
       alcoholStatus: alcoholStatus,
       smokeAmount: smokeAmount,
@@ -2723,6 +2731,19 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
           onOpenBluetooth={() => setShowBluetoothModal(true)}
           onOpenTelemed={() => setShowTelemedModal(true)}
           onSaveQueue={sendToJHCISQueue}
+          workDate={staffWorkDate}
+          setWorkDate={setStaffWorkDate}
+          specialppList={specialppList}
+          setSpecialppList={setSpecialppList}
+          onClearActivePatient={() => {
+            setPatient(null);
+            setActiveVisitNo(null);
+            setIcd10List([]);
+            setDrugList([]);
+            setSpecialppList([]);
+            setQueueRefreshTrigger(prev => prev + 1);
+          }}
+          onRefreshQueue={() => setQueueRefreshTrigger(prev => prev + 1)}
           onLogoutToHome={handleLogout}
           aiLoading={aiLoading}
           aiResponse={aiResponse}

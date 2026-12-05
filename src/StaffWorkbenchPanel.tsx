@@ -6,6 +6,9 @@ interface StaffWorkbenchPanelProps {
   apiBaseUrl: string;
   apiKey: string;
   initialMode?: 'date' | 'specialpp' | 'delete';
+  initialDate?: string;
+  onEditVisit?: (visitRow: any) => void;
+  onDataChanged?: () => void;
 }
 
 interface SpecialPpItem {
@@ -75,9 +78,9 @@ function fmtThaiDate(iso?: string | null): string {
   return `${d} ${m} ${y}`;
 }
 
-export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBaseUrl, apiKey, initialMode = 'date' }) => {
+export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBaseUrl, apiKey, initialMode = 'date', initialDate, onEditVisit, onDataChanged }) => {
   const todayIso = getTodayBkkIso();
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate || todayIso);
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [visits, setVisits] = useState<StaffVisitRow[]>([]);
@@ -128,6 +131,10 @@ export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBas
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) setSelectedDate(initialDate);
+  }, [initialDate]);
 
   useEffect(() => {
     loadVisits(selectedDate);
@@ -210,6 +217,7 @@ export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBas
       );
       if (res.data?.success) {
         await loadVisits(selectedDate);
+        if (onDataChanged) onDataChanged();
         const tables = (res.data.deletedFrom || []).map((t: any) => `${t.table}(${t.rows})`).join(', ');
         Swal.fire({
           title: '\u0e25\u0e1a\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS \u0e40\u0e23\u0e35\u0e22\u0e1a\u0e23\u0e49\u0e2d\u0e22\u0e41\u0e25\u0e49\u0e27',
@@ -263,6 +271,7 @@ export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBas
         setFormTemp('');
         setFormOptSpp('');
         await loadVisits(selectedDate);
+        if (onDataChanged) onDataChanged();
         Swal.fire({
           title: '\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 Visit \u0e25\u0e07 JHCIS \u0e40\u0e23\u0e35\u0e22\u0e1a\u0e23\u0e49\u0e2d\u0e22\u0e41\u0e25\u0e49\u0e27',
           text: `SEQ ${res.data.visitno} (${fmtThaiDate(res.data.visitdate)})`,
@@ -523,6 +532,15 @@ export const StaffWorkbenchPanel: React.FC<StaffWorkbenchPanelProps> = ({ apiBas
                         </td>
                         <td style={{ padding: '8px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                            {onEditVisit && (
+                              <button
+                                type="button"
+                                onClick={() => onEditVisit(v)}
+                                style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 'bold', cursor: 'pointer', fontSize: '11.5px' }}
+                              >
+                                {'\u0e41\u0e01\u0e49\u0e44\u0e02'}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => { setSppTarget(v); setSppSearch(''); setSelectedSppCode(''); setSelectedSppName(''); fetchSppCodes(''); }}

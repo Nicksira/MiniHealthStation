@@ -82,6 +82,12 @@ interface StaffWorkspaceProps {
   aiLoading: boolean;
   aiResponse: string;
   healthAnalysis: { alerts: any[]; isEmergency: boolean };
+  workDate?: string;
+  setWorkDate?: React.Dispatch<React.SetStateAction<string>>;
+  specialppList?: { code: string; name: string; servplace: string }[];
+  setSpecialppList?: React.Dispatch<React.SetStateAction<{ code: string; name: string; servplace: string }[]>>;
+  onClearActivePatient?: () => void;
+  onRefreshQueue?: () => void;
 }
 
 export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => {
@@ -105,11 +111,116 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
   // Layout & Navigation state
   const [sidebarOpenDesktop, setSidebarOpenDesktop] = useState(true);
   const [sidebarOpenMobile, setSidebarOpenMobile] = useState(false);
-  const [activeView, setActiveView] = useState<'visit' | 'history' | 'screening'>('visit');
+  const [activeView, setActiveView] = useState<'visit' | 'history' | 'screening' | 'specialpp'>('visit');
   const [isScrolled, setIsScrolled] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showWorkbenchModal, setShowWorkbenchModal] = useState(false);
   const [workbenchMode, setWorkbenchMode] = useState<'date' | 'specialpp' | 'delete'>('date');
+  const todayBkkIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const [localWorkDate, setLocalWorkDate] = useState<string>(todayBkkIso);
+  const effectiveWorkDate = workDate || localWorkDate;
+  const updateWorkDate = (d: string) => {
+    if (setWorkDate) setWorkDate(d);
+    else setLocalWorkDate(d);
+  };
+  const isBackdateView = effectiveWorkDate !== todayBkkIso;
+  const [showDatePopover, setShowDatePopover] = useState(false);
+
+  const shiftDateIso = (iso: string, delta: number) => {
+    const dt = new Date(`${iso}T00:00:00Z`);
+    if (isNaN(dt.getTime())) return todayBkkIso;
+    dt.setUTCDate(dt.getUTCDate() + delta);
+    const next = dt.toISOString().slice(0, 10);
+    return next > todayBkkIso ? todayBkkIso : next;
+  };
+
+  const fmtThaiDateLabel = (iso: string, shortYear = false) => {
+    const parts = String(iso || '').slice(0, 10).split('-');
+    if (parts.length !== 3) return iso;
+    const months = ['\u0e21.\u0e04.', '\u0e01.\u0e1e.', '\u0e21\u0e35.\u0e04.', '\u0e40\u0e21.\u0e22.', '\u0e1e.\u0e04.', '\u0e21\u0e34.\u0e22.', '\u0e01.\u0e04.', '\u0e2a.\u0e04.', '\u0e01.\u0e22.', '\u0e15.\u0e04.', '\u0e1e.\u0e22.', '\u0e18.\u0e04.'];
+    const y = parseInt(parts[0], 10) + 543;
+    return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1] || parts[1]} ${shortYear ? String(y).slice(-2) : y}`;
+  };
+
+  const [sppTabSearch, setSppTabSearch] = useState('');
+  const [sppTabPresets, setSppTabPresets] = useState<{ code: string; name: string }[]>([]);
+  const [sppTabOptions, setSppTabOptions] = useState<{ code: string; name: string }[]>([]);
+  const [sppTabPlace, setSppTabPlace] = useState<'1' | '2'>('1');
+  const [sppManualCode, setSppManualCode] = useState('');
+
+  useEffect(() => {
+    if (activeView !== 'specialpp') return;
+    const t = setTimeout(async () => {
+      try {
+        const res = await axios.get(`${apiBaseUrl}/jhcis-api/staff/specialpp/codes?q=${encodeURIComponent(sppTabSearch.trim())}`, {
+          headers: { 'x-api-key': apiKey },
+          timeout: 8000
+        });
+        if (res.data?.success) {
+          setSppTabPresets(res.data.presets || []);
+          setSppTabOptions(res.data.data || []);
+        }
+      } catch (e) {}
+    }, 220);
+    return () => clearTimeout(t);
+  }, [activeView, sppTabSearch]);
+
+  const toggleSpecialPpItem = (code: string, name: string) => {
+    const clean = String(code || '').trim();
+    if (!clean || !setSpecialppList) return;
+    setSpecialppList(prev => {
+      const exists = prev.some(x => x.code === clean);
+      if (exists) return prev.filter(x => x.code !== clean);
+      return [...prev, { code: clean, name: name || clean, servplace: sppTabPlace }];
+    });
+  };
+
+  const handleQuickDeleteCurrentVisit = async () => {
+    if (!activeVisitNo) {
+      setWorkbenchMode('delete');
+      setShowWorkbenchModal(true);
+      return;
+    }
+    const pName = patient ? `${patient.fname || ''} ${patient.lname || ''}`.trim() : `SEQ ${activeVisitNo}`;
+    const confirm = await Swal.fire({
+      title: '\u0e22\u0e37\u0e19\u0e22\u0e31\u0e19\u0e25\u0e1a\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS?',
+      html: `<div style="text-align:left; font-size:14px; line-height:1.7; color:#334155;">
+        <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+          <strong style="color:#b91c1c; font-size:15.5px;">${pName}</strong>
+          <div style="font-size:12.5px; color:#7f1d1d;">CID: ${patient?.cid || '-'} | SEQ: ${activeVisitNo}</div>
+          <div style="font-size:12.5px; color:#7f1d1d;">${fmtThaiDateLabel(effectiveWorkDate)}</div>
+        </div>
+        <div style="color:#b91c1c; font-size:13px;">\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e30\u0e25\u0e1a Visit (SEQ) \u0e19\u0e35\u0e49 \u0e23\u0e27\u0e21\u0e16\u0e36\u0e07\u0e23\u0e32\u0e22\u0e01\u0e32\u0e23\u0e15\u0e23\u0e27\u0e08 \u0e27\u0e34\u0e19\u0e34\u0e08\u0e09\u0e31\u0e22 \u0e22\u0e32 \u0e41\u0e25\u0e30 SpecialPP \u0e02\u0e2d\u0e07\u0e04\u0e23\u0e31\u0e49\u0e07\u0e19\u0e35\u0e49\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01\u0e10\u0e32\u0e19\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25 JHCIS \u0e16\u0e32\u0e27\u0e23 (\u0e44\u0e21\u0e48\u0e25\u0e1a\u0e17\u0e30\u0e40\u0e1a\u0e35\u0e22\u0e19\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e1a\u0e38\u0e04\u0e04\u0e25)</div>
+      </div>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: '\u0e22\u0e37\u0e19\u0e22\u0e31\u0e19\u0e25\u0e1a\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS',
+      cancelButtonText: '\u0e22\u0e01\u0e40\u0e25\u0e34\u0e01',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#94a3b8'
+    });
+    if (!confirm.isConfirmed) return;
+    try {
+      const res = await axios.post(
+        `${apiBaseUrl}/jhcis-api/staff/visit/delete`,
+        { visitno: activeVisitNo },
+        { headers: { 'x-api-key': apiKey }, timeout: 15000 }
+      );
+      if (res.data?.success) {
+        if (onClearActivePatient) onClearActivePatient();
+        await fetchTodayQueue();
+        Swal.fire({
+          title: '\u0e25\u0e1a\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS \u0e40\u0e23\u0e35\u0e22\u0e1a\u0e23\u0e49\u0e2d\u0e22\u0e41\u0e25\u0e49\u0e27',
+          text: `SEQ ${activeVisitNo}`,
+          icon: 'success',
+          timer: 1500,
+          showConfirmButton: false
+        });
+      }
+    } catch (err: any) {
+      Swal.fire('Error', err.response?.data?.message || err.message, 'error');
+    }
+  };
   const [clockText, setClockText] = useState('');
 
   // Today's JHCIS Queue state
@@ -146,7 +257,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
   const fetchTodayQueue = async () => {
     setLoadingQueue(true);
     try {
-      const res = await axios.get(`${apiBaseUrl}/jhcis-api/today-queue`, {
+      const res = await axios.get(`${apiBaseUrl}/jhcis-api/today-queue?date=${encodeURIComponent(effectiveWorkDate)}`, {
         headers: { 'x-api-key': apiKey },
         timeout: 6000
       });
@@ -164,7 +275,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
     fetchTodayQueue();
     const interval = setInterval(fetchTodayQueue, 15000);
     return () => clearInterval(interval);
-  }, [queueRefreshTrigger]);
+  }, [queueRefreshTrigger, effectiveWorkDate]);
 
   // Fetch Patient History when switching to "ประวัติ" tab or changing patient
   useEffect(() => {
@@ -283,7 +394,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
   };
 
   return (
-    <div className="ios-ws-root" onClick={() => showMoreMenu && setShowMoreMenu(false)}>
+    <div className="ios-ws-root" onClick={() => { if (showMoreMenu) setShowMoreMenu(false); if (showDatePopover) setShowDatePopover(false); }}>
       {showWorkbenchModal && (
         <div
           onClick={() => setShowWorkbenchModal(false)}
@@ -324,7 +435,27 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                 &times; {'\u0e1b\u0e34\u0e14\u0e2b\u0e19\u0e49\u0e32\u0e15\u0e48\u0e32\u0e07'}
               </button>
             </div>
-            <StaffWorkbenchPanel apiBaseUrl={apiBaseUrl} apiKey={apiKey} initialMode={workbenchMode} />
+            <StaffWorkbenchPanel
+              apiBaseUrl={apiBaseUrl}
+              apiKey={apiKey}
+              initialMode={workbenchMode}
+              initialDate={effectiveWorkDate}
+              onEditVisit={async (vRow: any) => {
+                setShowWorkbenchModal(false);
+                if (vRow?.visitdate) updateWorkDate(String(vRow.visitdate).slice(0, 10));
+                setActiveView('visit');
+                await onSelectQueuePatient({
+                  visitno: vRow.visitno,
+                  cid: vRow.cid,
+                  fname: vRow.fullname || '',
+                  lname: ''
+                });
+              }}
+              onDataChanged={() => {
+                fetchTodayQueue();
+                if (onRefreshQueue) onRefreshQueue();
+              }}
+            />
           </div>
         </div>
       )}
@@ -340,7 +471,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
           <div className="ios-sidebar-toprow">
             <div>
               <div className="ios-hosp-label">{hospName.replace('โรงพยาบาลส่งเสริมสุขภาพตำบล', 'รพ.สต.')}</div>
-              <h2 className="ios-sidebar-title">คิวตรวจวันนี้</h2>
+              <h2 className="ios-sidebar-title">{isBackdateView ? `\u0e04\u0e34\u0e27\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48 ${fmtThaiDateLabel(effectiveWorkDate, true)}` : '\u0e04\u0e34\u0e27\u0e15\u0e23\u0e27\u0e08\u0e27\u0e31\u0e19\u0e19\u0e35\u0e49'}</h2>
             </div>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button
@@ -474,7 +605,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
             </div>
 
             {/* Center Segmented Control (Desktop) */}
-            <div className="mhs-nav-segmented-group" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap' }}>
+            <div className="mhs-nav-segmented-group" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', position: 'relative' }}>
               <style>{`
                 .mhs-seg-bar, .mhs-seg-main {
                   display: inline-flex !important;
@@ -500,7 +631,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                   color: rgba(60, 60, 67, 0.78);
                   font-size: 13px;
                   font-weight: 600;
-                  padding: 5px 13px;
+                  padding: 5px 12px;
                   border-radius: 7px;
                   cursor: pointer;
                   white-space: nowrap;
@@ -509,48 +640,102 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                 }
                 .mhs-seg-item:hover { background: rgba(255, 255, 255, 0.72); color: #0f172a; }
                 .mhs-seg-item.active { background: #ffffff !important; color: #0f172a !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important; }
+                .mhs-seg-item-date-back { background: #fef3c7 !important; color: #b45309 !important; box-shadow: 0 1px 2px rgba(180, 83, 9, 0.16) !important; }
                 .mhs-seg-item-del { color: #dc2626 !important; }
                 .mhs-seg-item-del:hover { background: rgba(255, 255, 255, 0.85) !important; color: #b91c1c !important; }
                 .mhs-seg-item-del.active { color: #dc2626 !important; }
               `}</style>
 
-              <div className="ios-segmented ios-desktop-seg mhs-seg-bar">
+              <div className="ios-segmented ios-desktop-seg mhs-seg-bar" style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  className={`ios-seg-btn mhs-seg-item ${showWorkbenchModal && workbenchMode === 'date' ? 'active' : ''}`}
-                  onClick={(e) => { e.stopPropagation(); setWorkbenchMode('date'); setShowWorkbenchModal(true); }}
-                  title={'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e14\u0e39\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e23\u0e32\u0e22\u0e27\u0e31\u0e19 \u0e2b\u0e23\u0e37\u0e2d\u0e04\u0e35\u0e22\u0e4c\u0e15\u0e23\u0e27\u0e08\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07'}
+                  className={`ios-seg-btn mhs-seg-item ${isBackdateView ? 'mhs-seg-item-date-back' : (showDatePopover ? 'active' : '')}`}
+                  onClick={(e) => { e.stopPropagation(); setShowDatePopover(v => !v); }}
+                  title={'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e14\u0e39\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e23\u0e32\u0e22\u0e27\u0e31\u0e19 \u0e41\u0e01\u0e49\u0e44\u0e02\u0e40\u0e04\u0e2a\u0e27\u0e31\u0e19\u0e19\u0e31\u0e49\u0e19 \u0e2b\u0e23\u0e37\u0e2d\u0e04\u0e35\u0e22\u0e4c\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07'}
                 >
-                  {'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19'}
+                  {isBackdateView ? `\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19 (${fmtThaiDateLabel(effectiveWorkDate, true)})` : '\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19'}
                 </button>
+
+                {showDatePopover && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      left: 0,
+                      zIndex: 500,
+                      width: '290px',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '14px',
+                      padding: '12px',
+                      boxShadow: '0 14px 36px rgba(15, 23, 42, 0.18)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e1b\u0e0f\u0e34\u0e1a\u0e31\u0e15\u0e34\u0e07\u0e32\u0e19'}</strong>
+                      <span style={{ fontSize: '11.5px', fontWeight: 'bold', color: isBackdateView ? '#b45309' : '#15803d', background: isBackdateView ? '#fef3c7' : '#dcfce7', padding: '2px 8px', borderRadius: '999px' }}>
+                        {isBackdateView ? '\u0e42\u0e2b\u0e21\u0e14\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07' : '\u0e27\u0e31\u0e19\u0e19\u0e35\u0e49'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button type="button" onClick={() => updateWorkDate(shiftDateIso(effectiveWorkDate, -1))} style={{ padding: '6px 9px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', fontWeight: 'bold' }}>&lt;</button>
+                      <input
+                        type="date"
+                        value={effectiveWorkDate}
+                        max={todayBkkIso}
+                        onChange={(e) => { if (e.target.value) updateWorkDate(e.target.value); }}
+                        style={{ flex: 1, padding: '6px 8px', borderRadius: '8px', border: '1px solid #94a3b8', fontWeight: 'bold', fontSize: '13px' }}
+                      />
+                      <button type="button" disabled={effectiveWorkDate >= todayBkkIso} onClick={() => updateWorkDate(shiftDateIso(effectiveWorkDate, 1))} style={{ padding: '6px 9px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: effectiveWorkDate >= todayBkkIso ? 'not-allowed' : 'pointer', fontWeight: 'bold' }}>&gt;</button>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                      <button type="button" onClick={() => { updateWorkDate(todayBkkIso); setShowDatePopover(false); }} style={{ padding: '6px', borderRadius: '8px', border: '1px solid #0284c7', background: !isBackdateView ? '#0284c7' : '#f0f9ff', color: !isBackdateView ? '#ffffff' : '#0284c7', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer' }}>
+                        {'\u0e27\u0e31\u0e19\u0e19\u0e35\u0e49'}
+                      </button>
+                      <button type="button" onClick={() => { updateWorkDate(shiftDateIso(todayBkkIso, -1)); setShowDatePopover(false); }} style={{ padding: '6px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer' }}>
+                        {'\u0e40\u0e21\u0e37\u0e48\u0e2d\u0e27\u0e32\u0e19'}
+                      </button>
+                    </div>
+
+                    <div style={{ fontSize: '11.5px', color: '#64748b', lineHeight: 1.45 }}>
+                      {'* \u0e40\u0e21\u0e37\u0e48\u0e2d\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e31\u0e19\u0e41\u0e25\u0e49\u0e27 \u0e04\u0e34\u0e27\u0e14\u0e49\u0e32\u0e19\u0e0b\u0e49\u0e32\u0e22\u0e08\u0e30\u0e14\u0e36\u0e07\u0e04\u0e19\u0e44\u0e02\u0e49\u0e27\u0e31\u0e19\u0e19\u0e31\u0e49\u0e19\u0e02\u0e36\u0e49\u0e19\u0e21\u0e32 \u0e01\u0e14\u0e04\u0e25\u0e34\u0e01\u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e41\u0e01\u0e49\u0e44\u0e02 \u0e2b\u0e23\u0e37\u0e2d\u0e01\u0e14 + \u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e04\u0e35\u0e22\u0e4c\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07\u0e44\u0e14\u0e49\u0e17\u0e31\u0e19\u0e17\u0e35'}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => { setShowDatePopover(false); setWorkbenchMode('date'); setShowWorkbenchModal(true); }}
+                      style={{ padding: '7px 10px', borderRadius: '8px', border: 'none', background: '#0f172a', color: '#ffffff', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer' }}
+                    >
+                      {'\u0e40\u0e1b\u0e34\u0e14\u0e15\u0e32\u0e23\u0e32\u0e07\u0e23\u0e32\u0e22\u0e27\u0e31\u0e19\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14 / \u0e08\u0e31\u0e14\u0e01\u0e32\u0e23\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07'}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="ios-segmented ios-desktop-seg mhs-seg-main" style={{ minWidth: '290px' }}>
-              <button type="button" className={`ios-seg-btn ${activeView === 'visit' ? 'active' : ''}`} onClick={() => setActiveView('visit')}>
-                ตรวจรักษา
-              </button>
-              <button type="button" className={`ios-seg-btn ${activeView === 'history' ? 'active' : ''}`} onClick={() => setActiveView('history')}>
-                ประวัติ
-              </button>
-              <button type="button" className={`ios-seg-btn ${activeView === 'screening' ? 'active' : ''}`} onClick={() => setActiveView('screening')}>
-                คัดกรอง & AI
-              </button>
-            
-                <button
-                  type="button"
-                  data-mhs-extra="1"
-                  className={`ios-seg-btn mhs-seg-item ${showWorkbenchModal && workbenchMode === 'specialpp' ? 'active' : ''}`}
-                  onClick={(e) => { e.stopPropagation(); setWorkbenchMode('specialpp'); setShowWorkbenchModal(true); }}
-                  title={'\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 SpecialPP \u0e25\u0e07 JHCIS'}
-                >
-                  SpecialPP
+              <div className="ios-segmented ios-desktop-seg mhs-seg-main">
+                <button type="button" className={`ios-seg-btn mhs-seg-item ${activeView === 'visit' ? 'active' : ''}`} onClick={() => setActiveView('visit')}>
+                  {'\u0e15\u0e23\u0e27\u0e08\u0e23\u0e31\u0e01\u0e29\u0e32'}
+                </button>
+                <button type="button" className={`ios-seg-btn mhs-seg-item ${activeView === 'history' ? 'active' : ''}`} onClick={() => setActiveView('history')}>
+                  {'\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34'}
+                </button>
+                <button type="button" className={`ios-seg-btn mhs-seg-item ${activeView === 'screening' ? 'active' : ''}`} onClick={() => setActiveView('screening')}>
+                  {'\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 & AI'}
+                </button>
+                <button type="button" className={`ios-seg-btn mhs-seg-item ${activeView === 'specialpp' ? 'active' : ''}`} onClick={() => setActiveView('specialpp')}>
+                  {specialppList.length > 0 ? `SpecialPP (${specialppList.length})` : 'SpecialPP'}
                 </button>
                 <button
                   type="button"
-                  data-mhs-extra="1"
-                  className={`ios-seg-btn mhs-seg-item mhs-seg-item-del ${showWorkbenchModal && workbenchMode === 'delete' ? 'active' : ''}`}
-                  onClick={(e) => { e.stopPropagation(); setWorkbenchMode('delete'); setShowWorkbenchModal(true); }}
-                  title={'\u0e25\u0e1a\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25 Visit \u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS'}
+                  className="ios-seg-btn mhs-seg-item mhs-seg-item-del"
+                  onClick={(e) => { e.stopPropagation(); handleQuickDeleteCurrentVisit(); }}
+                  title={'\u0e25\u0e1a Visit \u0e02\u0e2d\u0e07\u0e04\u0e19\u0e44\u0e02\u0e49\u0e19\u0e35\u0e49\u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01 JHCIS'}
                 >
                   {'\u0e25\u0e1a'}
                 </button>
@@ -616,6 +801,12 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
               </button>
               <button type="button" className={`ios-seg-btn ${activeView === 'screening' ? 'active' : ''}`} onClick={() => setActiveView('screening')}>
                 คัดกรอง & AI
+              </button>
+              <button type="button" className={`ios-seg-btn ${activeView === 'specialpp' ? 'active' : ''}`} onClick={() => setActiveView('specialpp')}>
+                {specialppList.length > 0 ? `SpecialPP (${specialppList.length})` : 'SpecialPP'}
+              </button>
+              <button type="button" className="ios-seg-btn" style={{ color: '#dc2626' }} onClick={() => handleQuickDeleteCurrentVisit()}>
+                {'\u0e25\u0e1a'}
               </button>
             </div>
           </div>
@@ -1231,6 +1422,182 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
                     </div>
                   </section>
                 </>
+              )}
+
+              {/* ==================== VIEW 4: SpecialPP (Unified with active patient) ==================== */}
+              {activeView === 'specialpp' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid rgba(60,60,67,0.12)', padding: '16px 18px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+                      <strong style={{ fontSize: '16px', color: '#0f172a' }}>
+                        <i className="fa-solid fa-clipboard-list" style={{ color: '#7c3aed', marginRight: '8px' }} />
+                        {'\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07 SpecialPP (\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e25\u0e07 JHCIS \u0e1e\u0e23\u0e49\u0e2d\u0e21\u0e1b\u0e38\u0e48\u0e21 \u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 \u0e14\u0e49\u0e32\u0e19\u0e1a\u0e19)'}
+                      </strong>
+                      <span style={{ fontSize: '12px', fontWeight: 'bold', background: isBackdateView ? '#fef3c7' : '#e0f2fe', color: isBackdateView ? '#b45309' : '#0369a1', padding: '3px 10px', borderRadius: '999px' }}>
+                        {fmtThaiDateLabel(effectiveWorkDate)} {activeVisitNo ? `\u2022 SEQ ${activeVisitNo}` : '\u2022 Visit \u0e43\u0e2b\u0e21\u0e48'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#64748b' }}>
+                      {'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e23\u0e2b\u0e31\u0e2a\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e17\u0e35\u0e48\u0e15\u0e49\u0e2d\u0e07\u0e01\u0e32\u0e23\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e23\u0e32\u0e22\u0e19\u0e35\u0e49 \u0e08\u0e32\u0e01\u0e19\u0e31\u0e49\u0e19\u0e01\u0e14\u0e1b\u0e38\u0e48\u0e21 \u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 \u0e2a\u0e35\u0e1f\u0e49\u0e32\u0e21\u0e38\u0e21\u0e02\u0e27\u0e32\u0e1a\u0e19 \u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01 Visit + \u0e22\u0e32/\u0e27\u0e34\u0e19\u0e34\u0e08\u0e09\u0e31\u0e22 + SpecialPP \u0e25\u0e07 JHCIS \u0e1e\u0e23\u0e49\u0e2d\u0e21\u0e01\u0e31\u0e19\u0e17\u0e35\u0e40\u0e14\u0e35\u0e22\u0e27'}
+                    </div>
+                  </div>
+
+                  {!patient ? (
+                    <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid rgba(60,60,67,0.12)', padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                      {'\u0e01\u0e23\u0e38\u0e13\u0e32\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e08\u0e32\u0e01\u0e41\u0e16\u0e1a\u0e04\u0e34\u0e27\u0e14\u0e49\u0e32\u0e19\u0e0b\u0e49\u0e32\u0e22 \u0e2b\u0e23\u0e37\u0e2d\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e40\u0e25\u0e02 13 \u0e2b\u0e25\u0e31\u0e01\u0e01\u0e48\u0e2d\u0e19\u0e25\u0e07 SpecialPP'}
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid rgba(60,60,67,0.12)', padding: '16px 18px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                          <strong style={{ fontSize: '14px', color: '#5b21b6' }}>
+                            {'\u0e23\u0e32\u0e22\u0e01\u0e32\u0e23 SpecialPP \u0e17\u0e35\u0e48\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e44\u0e27\u0e49\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e23\u0e32\u0e22\u0e19\u0e35\u0e49'} ({specialppList.length})
+                          </strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <select
+                              value={sppTabPlace}
+                              onChange={e => setSppTabPlace(e.target.value as '1' | '2')}
+                              style={{ padding: '5px 9px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#f8fafc' }}
+                            >
+                              <option value="1">{'1 - \u0e43\u0e19\u0e2a\u0e16\u0e32\u0e19\u0e1a\u0e23\u0e34\u0e01\u0e32\u0e23'}</option>
+                              <option value="2">{'2 - \u0e19\u0e2d\u0e01\u0e2a\u0e16\u0e32\u0e19\u0e1a\u0e23\u0e34\u0e01\u0e32\u0e23 (\u0e0a\u0e38\u0e21\u0e0a\u0e19/\u0e1a\u0e49\u0e32\u0e19)'}</option>
+                            </select>
+                            {specialppList.length > 0 && setSpecialppList && (
+                              <button
+                                type="button"
+                                onClick={() => setSpecialppList([])}
+                                style={{ padding: '5px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                              >
+                                {'\u0e25\u0e49\u0e32\u0e07\u0e23\u0e32\u0e22\u0e01\u0e32\u0e23\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {specialppList.length === 0 ? (
+                          <div style={{ fontSize: '13px', color: '#94a3b8', padding: '10px', background: '#f8fafc', borderRadius: '10px' }}>
+                            {'\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e44\u0e14\u0e49\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e23\u0e2b\u0e31\u0e2a SpecialPP (\u0e01\u0e14\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e08\u0e32\u0e01\u0e1b\u0e38\u0e48\u0e21\u0e25\u0e31\u0e14\u0e2b\u0e23\u0e37\u0e2d\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e14\u0e49\u0e32\u0e19\u0e25\u0e48\u0e32\u0e07)'}
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            {specialppList.map((s, idx) => (
+                              <span
+                                key={`${s.code}-${idx}`}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#ede9fe', color: '#5b21b6', padding: '6px 12px', borderRadius: '999px', fontSize: '13px', fontWeight: 'bold' }}
+                              >
+                                <span>{s.code} - {s.name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSpecialPpItem(s.code, s.name)}
+                                  style={{ border: 'none', background: 'transparent', color: '#dc2626', fontWeight: 'bold', cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0 }}
+                                >
+                                  &times;
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid rgba(60,60,67,0.12)', padding: '16px 18px' }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 'bold', color: '#334155', marginBottom: '10px' }}>
+                          {'\u0e23\u0e2b\u0e31\u0e2a\u0e04\u0e31\u0e14\u0e01\u0e23\u0e2d\u0e07\u0e17\u0e35\u0e48\u0e43\u0e0a\u0e49\u0e1a\u0e48\u0e2d\u0e22 (\u0e01\u0e14\u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e40\u0e25\u0e37\u0e2d\u0e01/\u0e22\u0e01\u0e40\u0e25\u0e34\u0e01)'}
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          {sppTabPresets.map(p => {
+                            const active = specialppList.some(x => x.code === p.code);
+                            return (
+                              <button
+                                key={p.code}
+                                type="button"
+                                onClick={() => toggleSpecialPpItem(p.code, p.name)}
+                                style={{
+                                  padding: '7px 12px',
+                                  borderRadius: '10px',
+                                  border: active ? '2px solid #7c3aed' : '1px solid #cbd5e1',
+                                  background: active ? '#f5f3ff' : '#ffffff',
+                                  color: active ? '#5b21b6' : '#334155',
+                                  fontSize: '12.5px',
+                                  fontWeight: active ? 'bold' : 500,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {active ? '\u2713 ' : '+ '}<strong>{p.code}</strong> {p.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid rgba(60,60,67,0.12)', padding: '16px 18px' }}>
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                          <input
+                            type="text"
+                            value={sppTabSearch}
+                            onChange={e => setSppTabSearch(e.target.value)}
+                            placeholder={'\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e23\u0e2b\u0e31\u0e2a\u0e2b\u0e23\u0e37\u0e2d\u0e0a\u0e37\u0e48\u0e2d SpecialPP \u0e08\u0e32\u0e01\u0e15\u0e32\u0e23\u0e32\u0e07 JHCIS (\u0e40\u0e0a\u0e48\u0e19 1B, \u0e0b\u0e36\u0e21\u0e40\u0e28\u0e23\u0e49\u0e32, \u0e1a\u0e38\u0e2b\u0e23\u0e35\u0e48, \u0e2b\u0e01\u0e25\u0e49\u0e21, \u0e0a\u0e48\u0e2d\u0e07\u0e1b\u0e32\u0e01)...'}
+                            style={{ flex: 1, minWidth: '220px', padding: '9px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                          />
+                          <input
+                            type="text"
+                            value={sppManualCode}
+                            onChange={e => setSppManualCode(e.target.value)}
+                            placeholder="1B..."
+                            style={{ width: '110px', padding: '9px 10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13.5px', fontWeight: 'bold' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => { if (sppManualCode.trim()) { toggleSpecialPpItem(sppManualCode.trim(), sppManualCode.trim()); setSppManualCode(''); } }}
+                            style={{ padding: '9px 14px', borderRadius: '10px', border: 'none', background: '#7c3aed', color: '#ffffff', fontWeight: 'bold', fontSize: '13px', cursor: 'pointer' }}
+                          >
+                            + {'\u0e40\u0e1e\u0e34\u0e48\u0e21\u0e23\u0e2b\u0e31\u0e2a'}
+                          </button>
+                        </div>
+
+                        <div style={{ maxHeight: '240px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '10px' }}>
+                          {sppTabOptions.map(opt => {
+                            const active = specialppList.some(x => x.code === opt.code);
+                            return (
+                              <div
+                                key={opt.code}
+                                onClick={() => toggleSpecialPpItem(opt.code, opt.name)}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  padding: '9px 12px',
+                                  borderBottom: '1px solid #f1f5f9',
+                                  cursor: 'pointer',
+                                  background: active ? '#f5f3ff' : '#ffffff',
+                                  fontSize: '13px'
+                                }}
+                              >
+                                <div>
+                                  <strong style={{ color: '#6d28d9', marginRight: '8px' }}>{opt.code}</strong>
+                                  <span style={{ color: '#1e293b' }}>{opt.name}</span>
+                                </div>
+                                <span style={{ fontSize: '12px', fontWeight: 'bold', color: active ? '#16a34a' : '#0284c7' }}>
+                                  {active ? '\u2713' : '+'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          onClick={onSaveQueue}
+                          style={{ padding: '10px 22px', borderRadius: '12px', border: 'none', background: '#007AFF', color: '#ffffff', fontWeight: 'bold', fontSize: '14.5px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(0, 122, 255, 0.28)' }}
+                        >
+                          <i className="fa-solid fa-floppy-disk" style={{ marginRight: '8px' }} />
+                          {'\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01\u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14\u0e25\u0e07 JHCIS'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
 
             </div>
