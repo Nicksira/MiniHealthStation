@@ -1,3 +1,4 @@
+import { StaffWorkbenchPanel } from './StaffWorkbenchPanel';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
@@ -107,6 +108,7 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
   const [activeView, setActiveView] = useState<'visit' | 'history' | 'screening'>('visit');
   const [isScrolled, setIsScrolled] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showWorkbenchModal, setShowWorkbenchModal] = useState(false);
   const [clockText, setClockText] = useState('');
 
   // Today's JHCIS Queue state
@@ -281,6 +283,50 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
 
   return (
     <div className="ios-ws-root" onClick={() => showMoreMenu && setShowMoreMenu(false)}>
+      {showWorkbenchModal && (
+        <div
+          onClick={() => setShowWorkbenchModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.55)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            padding: '18px 12px',
+            overflowY: 'auto'
+          }}
+        >
+          <style>{'.swal2-container { z-index: 20000 !important; }'}</style>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: '100%', maxWidth: '1220px', position: 'relative' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setShowWorkbenchModal(false)}
+                style={{
+                  padding: '7px 15px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: '#ffffff',
+                  color: '#0f172a',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  fontSize: '13.5px',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.22)'
+                }}
+              >
+                &times; {'\u0e1b\u0e34\u0e14\u0e2b\u0e19\u0e49\u0e32\u0e15\u0e48\u0e32\u0e07'}
+              </button>
+            </div>
+            <StaffWorkbenchPanel apiBaseUrl={apiBaseUrl} apiKey={apiKey} />
+          </div>
+        </div>
+      )}
 
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpenMobile && (
@@ -441,6 +487,29 @@ export const StaffClinicalWorkspace: React.FC<StaffWorkspaceProps> = (props) => 
 
             {/* Right Toolbar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, position: 'relative' }}>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setShowWorkbenchModal(true); }}
+                title={'\u0e04\u0e35\u0e22\u0e4c\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07 \u0e14\u0e39\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e27\u0e31\u0e19\u0e2d\u0e37\u0e48\u0e19 \u0e25\u0e1a Visit \u0e43\u0e19 JHCIS \u0e41\u0e25\u0e30\u0e25\u0e07 SpecialPP'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  fontSize: '12.5px',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  marginRight: '4px'
+                }}
+              >
+                <i className="fa-solid fa-calendar-check" />
+                <span>{'\u0e22\u0e49\u0e2d\u0e19\u0e2b\u0e25\u0e31\u0e07 / \u0e25\u0e1a / SpecialPP'}</span>
+              </button>
               <button type="button" className="ios-nav-btn" onClick={onOpenBluetooth} title="อุปกรณ์ Bluetooth">
                 <i className="fa-brands fa-bluetooth-b" />
               </button>

@@ -1,4 +1,3 @@
-import { StaffWorkbenchPanel } from './StaffWorkbenchPanel';
 import { Target35Panel } from './Target35Panel';
 import { RecallHbpmPanel } from './RecallHbpmPanel';
 import { BpWatchPanel } from './BpWatchPanel';
@@ -2661,7 +2660,7 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
           </div>
         </main>
       ) : isStaffLoggedIn ? (
-        <div style={{ width: '100%' }}><StaffWorkbenchPanel apiBaseUrl={API_BASE_URL} apiKey={API_KEY} /><StaffClinicalWorkspace
+        <StaffClinicalWorkspace
           apiBaseUrl={API_BASE_URL}
           apiKey={API_KEY}
           hospName={config.hospName}
@@ -2728,7 +2727,7 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
           aiLoading={aiLoading}
           aiResponse={aiResponse}
           healthAnalysis={healthAnalysis}
-        /></div>
+        />
       ) : (
         <main className="dashboard-screen" style={{ flex: 1, overflowY: 'auto', paddingBottom: '15vh' }}>
           
