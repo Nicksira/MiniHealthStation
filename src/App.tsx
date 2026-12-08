@@ -1164,67 +1164,38 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
   };
 
   // 💳 กดที่รูปหน้าจอเพื่อสั่งอ่านบัตรจากแอป JHCIS Card Bridge (Port 8189)
-  // รับข้อมูลบัตรประชาชนอัตโนมัติแบบไม่ต้องกดปุ่มเชื่อมต่อ
-  const cardAutoCtxRef = useRef({
-    currentVhv,
-    isLoggedIn,
-    isStaffLoggedIn,
-    loading,
-    showSettings,
-    isSubmitting,
-    showManualIdModal,
-    processCardData,
-  });
-  cardAutoCtxRef.current = {
-    currentVhv,
-    isLoggedIn,
-    isStaffLoggedIn,
-    loading,
-    showSettings,
-    isSubmitting,
-    showManualIdModal,
-    processCardData,
-  };
-
   const handleManualRead = async () => {
-    if (!currentVhv && !isStaffLoggedIn) {
-      Swal.fire({
-        title: '\u0e41\u0e08\u0e49\u0e07\u0e40\u0e15\u0e37\u0e2d\u0e19',
-        text: '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e25\u0e07\u0e0a\u0e37\u0e48\u0e2d\u0e40\u0e02\u0e49\u0e32\u0e1b\u0e0f\u0e34\u0e1a\u0e31\u0e15\u0e34\u0e07\u0e32\u0e19 \u0e2d\u0e2a\u0e21. \u0e01\u0e48\u0e2d\u0e19\u0e2a\u0e2d\u0e14\u0e1a\u0e31\u0e15\u0e23\u0e2b\u0e23\u0e37\u0e2d\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e04\u0e19\u0e44\u0e02\u0e49\u0e04\u0e48\u0e30',
-        icon: 'warning',
-        confirmButtonText: '<i class="fa-solid fa-user-nurse"></i> \u0e25\u0e07\u0e0a\u0e37\u0e48\u0e2d \u0e2d\u0e2a\u0e21.',
-        confirmButtonColor: '#8b5cf6',
-        showCancelButton: true,
-        cancelButtonText: '\u0e1b\u0e34\u0e14'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          setShowVhvLoginModal(true);
-          setVhvIdInput('');
-          setVhvLoginError('');
-        }
-      });
-      return;
-    }
-
-    // ถ้าเปิดในแอป Mini Health Station Android ที่มี Native Card Reader ในตัว
-    const nativeBridge = (window as any).MiniHealthCardBridge;
-    if (nativeBridge && typeof nativeBridge.readCardNow === 'function') {
-      nativeBridge.readCardNow();
-      return;
+    if (!currentVhv) {
+        Swal.fire({
+            title: 'แจ้งเตือน',
+            text: 'กรุณาลงชื่อเข้าปฏิบัติงาน อสม. ก่อนสอดบัตรหรือค้นหาประวัติคนไข้ค่ะ',
+            icon: 'warning',
+            confirmButtonText: '<i class="fa-solid fa-user-nurse"></i> ลงชื่อ อสม.',
+            confirmButtonColor: '#8b5cf6',
+            showCancelButton: true,
+            cancelButtonText: 'ปิด'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                setShowVhvLoginModal(true);
+                setVhvIdInput('');
+                setVhvLoginError('');
+            }
+        });
+        return;
     }
 
     setLoading(true);
     try {
-      const response = await axios.get('http://localhost:8189/api/smartcard/read?readImageFlag=true', { timeout: 3500 });
-      if (response.data && (response.data.pid || response.data.cid)) {
-        await processCardData({ ...response.data, pid: response.data.pid || response.data.cid });
+      const response = await axios.get('http://localhost:8189/api/smartcard/read?readImageFlag=true', { timeout: 4000 });
+      if (response.data && response.data.pid) {
+        await processCardData(response.data);
       } else {
-        Swal.fire('\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19', '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e2a\u0e2d\u0e14\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19\u0e43\u0e2b\u0e49\u0e41\u0e19\u0e48\u0e19 \u0e41\u0e25\u0e49\u0e27\u0e41\u0e15\u0e30\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07\u0e04\u0e23\u0e31\u0e1a', 'warning');
+        Swal.fire('ไม่พบบัตรประชาชน', 'กรุณาสอดบัตรประชาชนให้แน่น แล้วแตะอีกครั้งครับ', 'warning');
       }
-    } catch {
+    } catch (e) {
       Swal.fire(
-        '\u0e44\u0e21\u0e48\u0e2a\u0e32\u0e21\u0e32\u0e23\u0e16\u0e15\u0e34\u0e14\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e44\u0e14\u0e49',
-        '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e41\u0e25\u0e30\u0e40\u0e1b\u0e34\u0e14\u0e15\u0e31\u0e27\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e1a\u0e31\u0e15\u0e23\u0e43\u0e2b\u0e49\u0e1e\u0e23\u0e49\u0e2d\u0e21\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19',
+        'ไม่สามารถติดต่อเครื่องอ่านบัตรได้',
+        'กรุณาเปิดแอป JHCIS Card Bridge บนแท็บเล็ตทิ้งไว้เบื้องหลัง แล้วเสียบสายเครื่องอ่านบัตรใหม่อีกครั้งครับ',
         'error'
       );
     } finally {
@@ -1232,41 +1203,27 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
     }
   };
 
-  // ช่องรับข้อมูลบัตรตรงจากแอป Android Kiosk (เสียบบัตรแล้วเด้งทันทีไม่ต้องกดปุ่ม)
+  // 🔄 ระบบตรวจจับบัตรประชาชน (อ่านเฉพาะตอนอยู่หน้าแรก เมื่อเข้าหน้าคัดกรองแล้วถอดบัตรออกได้ทันที)
   useEffect(() => {
-    (window as any).onMiniHealthCardRead = (raw: any) => {
-      const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      const pid = String(data?.pid || data?.cid || '').replace(/\D/g, '');
-      if (pid.length !== 13) return;
-      const ctx = cardAutoCtxRef.current;
-      const eligibleKiosk = !ctx.isLoggedIn && !ctx.isStaffLoggedIn && !ctx.loading && !ctx.showSettings && !ctx.isSubmitting && !ctx.showManualIdModal && Boolean(ctx.currentVhv);
-      const eligibleStaff = ctx.isStaffLoggedIn && !ctx.loading && !ctx.isSubmitting && !ctx.showManualIdModal;
-      if (eligibleKiosk || eligibleStaff) {
-        setIsTestingMode(false);
-        ctx.processCardData({ ...data, pid });
-      }
-    };
-    return () => {
-      delete (window as any).onMiniHealthCardRead;
-    };
-  }, []);
-
-  // ตรวจจับบัตรอัตโนมัติผ่าน Local Bridge (port 8189) เมื่อไม่ได้ใช้ Native Bridge
-  useEffect(() => {
-    let checkCardInterval: ReturnType<typeof setInterval>;
+    let checkCardInterval: NodeJS.Timeout;
+    
+    // เช็คบัตรเฉพาะตอนที่ยังไม่ได้เข้าหน้าคนไข้ (!isLoggedIn)
     if (!isLoggedIn && !loading && !showSettings && !isSubmitting && !showManualIdModal) {
       checkCardInterval = setInterval(async () => {
         if (!currentVhv) return;
-        if ((window as any).MiniHealthCardBridge) return;
+
         try {
-          const response = await axios.get('http://localhost:8189/api/smartcard/read?readImageFlag=true', { timeout: 2200 });
-          if (response.data && (response.data.pid || response.data.cid)) {
+          const response = await axios.get('http://localhost:8189/api/smartcard/read?readImageFlag=true', { timeout: 2500 });
+          if (response.data && response.data.pid) {
             setIsTestingMode(false);
-            processCardData({ ...response.data, pid: response.data.pid || response.data.cid });
+            processCardData(response.data);
           }
-        } catch {}
+        } catch (e) {
+          // กรณีไม่ได้เสียบบัตร ไม่ต้องทำอะไร
+        }
       }, 2500);
     }
+    
     return () => clearInterval(checkCardInterval);
   }, [isLoggedIn, loading, showSettings, isSubmitting, showManualIdModal, currentVhv]);
 
