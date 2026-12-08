@@ -1,5 +1,3 @@
-import { thaiIdUsb, isWebUsbSupported } from './webUsbThaiId';
-import type { ThaiIdCardData, UsbReaderState } from './webUsbThaiId';
 import { Target35Panel } from './Target35Panel';
 import { RecallHbpmPanel } from './RecallHbpmPanel';
 import { BpWatchPanel } from './BpWatchPanel';
@@ -1166,32 +1164,8 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
   };
 
   // 💳 กดที่รูปหน้าจอเพื่อสั่งอ่านบัตรจากแอป JHCIS Card Bridge (Port 8189)
-  const [usbReaderState, setUsbReaderState] = useState<UsbReaderState>(() => thaiIdUsb.getState());
-  const manualUsbReadInFlightRef = useRef(false);
-
-  const mapWebUsbToCardPayload = (card: ThaiIdCardData) => {
-    const rawImg = card.photoDataUrl ? card.photoDataUrl.replace(/^data:image\/[^;]+;base64,/, '') : undefined;
-    return {
-      pid: card.cid,
-      cid: card.cid,
-      titleName: card.prefix,
-      prefix: card.prefix,
-      fname: card.fname,
-      lname: card.lname,
-      fullname: card.fullname,
-      birthDate: card.birthRawBE,
-      birth: card.birth,
-      sex: card.sex,
-      address: card.address,
-      issueDate: card.issueDate,
-      expireDate: card.expireDate,
-      image: rawImg,
-      photo: card.photoDataUrl,
-      source: 'webusb',
-    };
-  };
-
-  const usbCtxRef = useRef({
+  // รับข้อมูลบัตรประชาชนอัตโนมัติแบบไม่ต้องกดปุ่มเชื่อมต่อ
+  const cardAutoCtxRef = useRef({
     currentVhv,
     isLoggedIn,
     isStaffLoggedIn,
@@ -1201,7 +1175,7 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
     showManualIdModal,
     processCardData,
   });
-  usbCtxRef.current = {
+  cardAutoCtxRef.current = {
     currentVhv,
     isLoggedIn,
     isStaffLoggedIn,
@@ -1212,30 +1186,6 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
     processCardData,
   };
 
-  const handleConnectUsbReader = async (allowAnyDevice = false) => {
-    try {
-      await thaiIdUsb.connect(allowAnyDevice);
-      const slot = await thaiIdUsb.getSlotStatus();
-      if (slot === 'absent') {
-        Swal.fire({
-          title: '\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23 USB \u0e2a\u0e33\u0e40\u0e23\u0e47\u0e08',
-          text: '\u0e2a\u0e2d\u0e14\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19\u0e25\u0e07\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e44\u0e14\u0e49\u0e40\u0e25\u0e22 \u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e30\u0e2d\u0e48\u0e32\u0e19\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e2d\u0e31\u0e15\u0e42\u0e19\u0e21\u0e31\u0e15\u0e34',
-          icon: 'success',
-          timer: 1800,
-          showConfirmButton: false,
-        });
-      }
-    } catch (err: any) {
-      if (err?.name === 'NotFoundError') return;
-      Swal.fire(
-        '\u0e44\u0e21\u0e48\u0e2a\u0e32\u0e21\u0e32\u0e23\u0e16\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23 USB',
-        err?.message || '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e2a\u0e32\u0e22 OTG \u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e43\u0e2b\u0e49\u0e41\u0e19\u0e48\u0e19 \u0e40\u0e1b\u0e34\u0e14\u0e1c\u0e48\u0e32\u0e19 Google Chrome (Android) \u0e41\u0e25\u0e49\u0e27\u0e01\u0e14\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e43\u0e2b\u0e21\u0e48\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07',
-        'error'
-      );
-    }
-  };
-
-  // อ่านบัตรประชาชนผ่าน WebUSB โดยตรง (ไม่ต้องใช้ JHCIS Card Bridge.apk)
   const handleManualRead = async () => {
     if (!currentVhv && !isStaffLoggedIn) {
       Swal.fire({
@@ -1256,90 +1206,69 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
       return;
     }
 
-    if (isWebUsbSupported()) {
-      manualUsbReadInFlightRef.current = true;
-      setLoading(true);
-      try {
-        if (!thaiIdUsb.isConnected()) {
-          const reconnected = await thaiIdUsb.tryAutoReconnect();
-          if (!reconnected) {
-            setLoading(false);
-            await thaiIdUsb.connect(false);
-            setLoading(true);
-          }
-        }
-        const slot = await thaiIdUsb.getSlotStatus();
-        if (slot === 'absent') {
-          Swal.fire({
-            title: '\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19',
-            text: '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e2a\u0e2d\u0e14\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19\u0e43\u0e2b\u0e49\u0e2a\u0e19\u0e34\u0e17\u0e41\u0e25\u0e49\u0e27\u0e23\u0e2d\u0e2a\u0e31\u0e01\u0e04\u0e23\u0e39\u0e48 \u0e2b\u0e23\u0e37\u0e2d\u0e41\u0e15\u0e30\u0e2b\u0e19\u0e49\u0e32\u0e08\u0e2d\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07',
-            icon: 'info',
-            timer: 2200,
-            showConfirmButton: false
-          });
-          return;
-        }
-        const card = await thaiIdUsb.readCard({ readPhoto: false });
-        setIsTestingMode(false);
-        await processCardData(mapWebUsbToCardPayload(card));
-      } catch (err: any) {
-        if (err?.name !== 'NotFoundError') {
-          Swal.fire(
-            '\u0e44\u0e21\u0e48\u0e2a\u0e32\u0e21\u0e32\u0e23\u0e16\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23 USB',
-            err?.message || '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e2a\u0e32\u0e22 OTG \u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e43\u0e2b\u0e49\u0e41\u0e19\u0e48\u0e19 \u0e40\u0e1b\u0e34\u0e14\u0e1c\u0e48\u0e32\u0e19 Google Chrome (Android) \u0e41\u0e25\u0e49\u0e27\u0e01\u0e14\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e43\u0e2b\u0e21\u0e48\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07',
-            'error'
-          );
-        }
-      } finally {
-        manualUsbReadInFlightRef.current = false;
-        setLoading(false);
-      }
+    // ถ้าเปิดในแอป Mini Health Station Android ที่มี Native Card Reader ในตัว
+    const nativeBridge = (window as any).MiniHealthCardBridge;
+    if (nativeBridge && typeof nativeBridge.readCardNow === 'function') {
+      nativeBridge.readCardNow();
       return;
     }
 
-    // Fallback เฉพาะเบราว์เซอร์ที่ไม่รองรับ WebUSB (เช่น Windows/Safari)
     setLoading(true);
     try {
       const response = await axios.get('http://localhost:8189/api/smartcard/read?readImageFlag=true', { timeout: 3500 });
-      if (response.data && response.data.pid) {
-        await processCardData(response.data);
+      if (response.data && (response.data.pid || response.data.cid)) {
+        await processCardData({ ...response.data, pid: response.data.pid || response.data.cid });
       } else {
-        Swal.fire('\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19', '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e2a\u0e2d\u0e14\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19\u0e43\u0e2b\u0e49\u0e2a\u0e19\u0e34\u0e17\u0e41\u0e25\u0e49\u0e27\u0e23\u0e2d\u0e2a\u0e31\u0e01\u0e04\u0e23\u0e39\u0e48 \u0e2b\u0e23\u0e37\u0e2d\u0e41\u0e15\u0e30\u0e2b\u0e19\u0e49\u0e32\u0e08\u0e2d\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07', 'warning');
+        Swal.fire('\u0e44\u0e21\u0e48\u0e1e\u0e1a\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19', '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e2a\u0e2d\u0e14\u0e1a\u0e31\u0e15\u0e23\u0e1b\u0e23\u0e30\u0e0a\u0e32\u0e0a\u0e19\u0e43\u0e2b\u0e49\u0e41\u0e19\u0e48\u0e19 \u0e41\u0e25\u0e49\u0e27\u0e41\u0e15\u0e30\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07\u0e04\u0e23\u0e31\u0e1a', 'warning');
       }
     } catch {
       Swal.fire(
-        '\u0e44\u0e21\u0e48\u0e2a\u0e32\u0e21\u0e32\u0e23\u0e16\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23 USB',
-        '\u0e40\u0e1a\u0e23\u0e32\u0e27\u0e4c\u0e40\u0e0b\u0e2d\u0e23\u0e4c\u0e19\u0e35\u0e49\u0e44\u0e21\u0e48\u0e23\u0e2d\u0e07\u0e23\u0e31\u0e1a WebUSB (\u0e41\u0e19\u0e30\u0e19\u0e33\u0e40\u0e1b\u0e34\u0e14\u0e1c\u0e48\u0e32\u0e19 Google Chrome \u0e1a\u0e19 Android)',
-        'info'
+        '\u0e44\u0e21\u0e48\u0e2a\u0e32\u0e21\u0e32\u0e23\u0e16\u0e15\u0e34\u0e14\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e44\u0e14\u0e49',
+        '\u0e01\u0e23\u0e38\u0e13\u0e32\u0e40\u0e2a\u0e35\u0e22\u0e1a\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e41\u0e25\u0e30\u0e40\u0e1b\u0e34\u0e14\u0e15\u0e31\u0e27\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e1a\u0e31\u0e15\u0e23\u0e43\u0e2b\u0e49\u0e1e\u0e23\u0e49\u0e2d\u0e21\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19',
+        'error'
       );
     } finally {
       setLoading(false);
     }
   };
 
-  // เชื่อมต่อ WebUSB อัตโนมัติและรอรับการเสียบบัตรประชาชน (Auto-Read)
+  // ช่องรับข้อมูลบัตรตรงจากแอป Android Kiosk (เสียบบัตรแล้วเด้งทันทีไม่ต้องกดปุ่ม)
   useEffect(() => {
-    const offState = thaiIdUsb.onStateChange(setUsbReaderState);
-    const offCard = thaiIdUsb.onCardRead((card) => {
-      if (manualUsbReadInFlightRef.current) return;
-      const ctx = usbCtxRef.current;
+    (window as any).onMiniHealthCardRead = (raw: any) => {
+      const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const pid = String(data?.pid || data?.cid || '').replace(/\D/g, '');
+      if (pid.length !== 13) return;
+      const ctx = cardAutoCtxRef.current;
       const eligibleKiosk = !ctx.isLoggedIn && !ctx.isStaffLoggedIn && !ctx.loading && !ctx.showSettings && !ctx.isSubmitting && !ctx.showManualIdModal && Boolean(ctx.currentVhv);
       const eligibleStaff = ctx.isStaffLoggedIn && !ctx.loading && !ctx.isSubmitting && !ctx.showManualIdModal;
       if (eligibleKiosk || eligibleStaff) {
         setIsTestingMode(false);
-        ctx.processCardData(mapWebUsbToCardPayload(card));
+        ctx.processCardData({ ...data, pid });
       }
-    });
-
-    if (isWebUsbSupported()) {
-      thaiIdUsb.tryAutoReconnect();
-    }
-
+    };
     return () => {
-      offState();
-      offCard();
+      delete (window as any).onMiniHealthCardRead;
     };
   }, []);
+
+  // ตรวจจับบัตรอัตโนมัติผ่าน Local Bridge (port 8189) เมื่อไม่ได้ใช้ Native Bridge
+  useEffect(() => {
+    let checkCardInterval: ReturnType<typeof setInterval>;
+    if (!isLoggedIn && !loading && !showSettings && !isSubmitting && !showManualIdModal) {
+      checkCardInterval = setInterval(async () => {
+        if (!currentVhv) return;
+        if ((window as any).MiniHealthCardBridge) return;
+        try {
+          const response = await axios.get('http://localhost:8189/api/smartcard/read?readImageFlag=true', { timeout: 2200 });
+          if (response.data && (response.data.pid || response.data.cid)) {
+            setIsTestingMode(false);
+            processCardData({ ...response.data, pid: response.data.pid || response.data.cid });
+          }
+        } catch {}
+      }, 2500);
+    }
+    return () => clearInterval(checkCardInterval);
+  }, [isLoggedIn, loading, showSettings, isSubmitting, showManualIdModal, currentVhv]);
 
   const connectBluetoothO2 = async () => {
     try {
@@ -2703,100 +2632,6 @@ setSmokeStatus(''); setAlcoholStatus(''); setSmokeAmount('1B509'); setSmokeWake(
           
           <div onClick={handleManualRead} style={{ display: 'flex', justifyContent: 'center', margin: '2vh 0', cursor: 'pointer', position: 'relative', zIndex: 1 }}>
             <img src="/nick.png" alt="กรุณาสอดบัตรประชาชน" style={{ maxWidth: '90%', maxHeight: '40vh', objectFit: 'contain', transition: 'transform 0.2s', filter: 'drop-shadow(0 15px 20px rgba(0,0,0,0.2))' }} onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.05)'} onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'} />
-          </div>
-          <div className="mhs-webusb-bar" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginTop: '6px', marginBottom: '12px', position: 'relative', zIndex: 2 }}>
-            {usbReaderState.status === 'unsupported' ? (
-              <div style={{ padding: '7px 14px', borderRadius: '999px', background: 'rgba(254, 243, 199, 0.92)', color: '#92400e', fontSize: '12.5px', fontWeight: 600, border: '1px solid #fcd34d' }}>
-                <i className="fa-brands fa-usb" style={{ marginRight: '6px' }}></i>
-                {'\u0e40\u0e1a\u0e23\u0e32\u0e27\u0e4c\u0e40\u0e0b\u0e2d\u0e23\u0e4c\u0e19\u0e35\u0e49\u0e44\u0e21\u0e48\u0e23\u0e2d\u0e07\u0e23\u0e31\u0e1a WebUSB (\u0e41\u0e19\u0e30\u0e19\u0e33\u0e40\u0e1b\u0e34\u0e14\u0e1c\u0e48\u0e32\u0e19 Google Chrome \u0e1a\u0e19 Android)'}
-              </div>
-            ) : usbReaderState.status === 'disconnected' || usbReaderState.status === 'connecting' ? (
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  disabled={usbReaderState.status === 'connecting'}
-                  onClick={() => handleConnectUsbReader(false)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '9px 18px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: '#007AFF',
-                    color: '#ffffff',
-                    fontSize: '13.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 6px 18px rgba(0, 122, 255, 0.30)'
-                  }}
-                >
-                  <i className="fa-brands fa-usb"></i>
-                  <span>{usbReaderState.status === 'connecting' ? usbReaderState.message : '\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e40\u0e04\u0e23\u0e37\u0e48\u0e2d\u0e07\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23 USB'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleConnectUsbReader(true)}
-                  style={{
-                    padding: '9px 14px',
-                    borderRadius: '999px',
-                    border: '1px solid rgba(15, 23, 42, 0.16)',
-                    background: 'rgba(255, 255, 255, 0.88)',
-                    color: '#334155',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {'\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e2d\u0e38\u0e1b\u0e01\u0e23\u0e13\u0e4c USB \u0e17\u0e31\u0e49\u0e07\u0e2b\u0e21\u0e14'}
-                </button>
-              </div>
-            ) : (
-              <div style={{
-                display: 'inline-flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '7px 14px',
-                borderRadius: '999px',
-                background: usbReaderState.status === 'error'
-                  ? 'rgba(254, 226, 226, 0.95)'
-                  : usbReaderState.status === 'reading'
-                    ? 'rgba(224, 242, 254, 0.95)'
-                    : 'rgba(220, 252, 231, 0.95)',
-                border: usbReaderState.status === 'error'
-                  ? '1px solid #fca5a5'
-                  : usbReaderState.status === 'reading'
-                    ? '1px solid #7dd3fc'
-                    : '1px solid #86efac',
-                color: usbReaderState.status === 'error'
-                  ? '#991b1b'
-                  : usbReaderState.status === 'reading'
-                    ? '#0369a1'
-                    : '#166534',
-                fontSize: '13px',
-                fontWeight: 700,
-                boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)'
-              }}>
-                <i className={usbReaderState.status === 'reading' ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-circle-check'}></i>
-                <span>{usbReaderState.message}</span>
-                <button
-                  type="button"
-                  onClick={handleManualRead}
-                  style={{ padding: '4px 10px', borderRadius: '999px', border: 'none', background: '#0284c7', color: '#ffffff', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  {'\u0e2d\u0e48\u0e32\u0e19\u0e1a\u0e31\u0e15\u0e23\u0e15\u0e2d\u0e19\u0e19\u0e35\u0e49'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => thaiIdUsb.disconnect()}
-                  style={{ padding: '4px 9px', borderRadius: '999px', border: '1px solid rgba(15, 23, 42, 0.18)', background: '#ffffff', color: '#475569', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
-                >
-                  {'\u0e15\u0e31\u0e14\u0e01\u0e32\u0e23\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d'}
-                </button>
-              </div>
-            )}
           </div>
           
           <div className="instruction-text" style={{ position: 'relative', zIndex: 1, textShadow: '0 2px 4px rgba(255,255,255,0.9)' }}>
